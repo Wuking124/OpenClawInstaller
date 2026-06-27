@@ -1,0 +1,14 @@
+# PowerShell / Windows
+*.ps1.bak
+*.log
+$null
+# npm
+node_modules/
+# IDE
+.vscode/
+.idea/
+# OS
+Thumbs.db
+Desktop.ini
+# Test artifacts
+*-test-output/
