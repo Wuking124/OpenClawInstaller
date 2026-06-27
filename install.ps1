@@ -76,8 +76,21 @@ function Test-Cmd {
 
 function Get-CmdVer {
     param([string]$Cmd, [string]$Args = "--version")
-    try { $out = & $Cmd $Args 2>&1 | Out-String; return $out.Trim() }
-    catch { return "无法获取" }
+    try {
+        $exe = (Get-Command $Cmd -ErrorAction Stop).Source
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $exe
+        $psi.Arguments = $Args
+        $psi.RedirectStandardOutput = $true
+        $psi.UseShellExecute = $false
+        $p = [System.Diagnostics.Process]::Start($psi)
+        if ($p.WaitForExit(10000)) {
+            return $p.StandardOutput.ReadToEnd().Trim()
+        } else {
+            $p.Kill()
+            return "无法获取(超时)"
+        }
+    } catch { return "无法获取" }
 }
 
 function Refresh-PathEnv {
@@ -596,13 +609,19 @@ if (-not $nodeReady) {
 
                     if (Test-Cmd "node") {
                         $nv = Get-CmdVer "node" "-v"
-                        Write-OK "Node.js 安装成功！版本: $nv"
+                        if ($nv -match "超时") {
+                            Write-Warn "Node.js 已安装，但首次调用被杀软拦截（玄武常见行为）"
+                            Write-Host "    新开一个 PowerShell 窗口，运行 node -v 确认即可" -ForegroundColor DarkGray
+                            $nv = "v22.x (已安装)"
+                            $nodeReady = $true
+                        } else {
+                            Write-OK "Node.js 安装成功！版本: $nv"
+                            $nodeReady = $true
+                        }
                         $nodePath = "$env:ProgramFiles\nodejs\"
                         if (-not (Test-Path $nodePath)) { $nodePath = "${env:ProgramFiles(x86)}\nodejs\" }
-                        Report-Install "Node.js" $nv $nodePath
                         Set-Task 2 "✅"
                         Show-Progress
-                        $nodeReady = $true
                     } else {
                         Write-Warn "安装完成但未立即生效，请重启终端后重试"
                     }
